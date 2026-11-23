@@ -3364,7 +3364,7 @@ export async function GET(request) {
           $gte: contextStartKey,
           $lt: contextEndKey,
         },
-      }).select({ dateKey: 1 }).lean(),
+      }).select({ dateKey: 1, scope: 1, branchCodes: 1 }).lean(),
       VacationRequest.find({
         status: APPROVED_VACATION_STATUS_QUERY,
         startDate: { $lt: contextEnd },

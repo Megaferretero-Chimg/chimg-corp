@@ -28,6 +28,22 @@ context.Holiday = { find: () => { throw new Error("Unexpected database query"); 
 load("modules/planner/lib/planning/assignmentHolidayScope.js");
 const localHoliday = { dateKey: "2026-11-12", name: "AMBATO", scope: "branches", branchCodes: ["AMB"] };
 
+test("attendance query retains the scope used to classify local holidays", async () => {
+  const route = readFileSync(new URL("../modules/planner/api/attendance/comparison/route.js", import.meta.url), "utf8");
+  const query = route.match(/Holiday\.find\(\{[\s\S]*?\}\)\.select\(\{[^}]+\}\)\.lean\(\)/)?.[0];
+  assert.ok(query, "Attendance holiday query must be exercised");
+  const storedHoliday = { ...localHoliday, dateKey: "2026-11-13" };
+  const queryContext = vm.createContext({
+    contextStartKey: "2026-11-01", contextEndKey: "2026-12-01",
+    Holiday: { find: () => ({ select: (projection) => ({
+      lean: async () => [Object.fromEntries(Object.entries(storedHoliday).filter(([key]) => projection[key]))],
+    }) }) },
+  });
+  const holidays = await vm.runInContext(query, queryContext);
+  assert.equal(context.holidaysForBranch(holidays, "SAL").length, 0);
+  assert.equal(context.holidaysForBranch(holidays, "AMB").length, 1);
+});
+
 test("legacy holidays remain global; local holidays require a matching branch", () => {
   assert.equal(context.holidayAppliesToBranch({ dateKey: localHoliday.dateKey }, "SAL"), true);
   assert.equal(context.holidayAppliesToBranch(localHoliday, "AMB"), true);

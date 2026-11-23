@@ -275,7 +275,7 @@ function approvedExtraordinaryMinutes(days = []) {
 
 function holidayExtraordinaryMinutes(days = []) {
   return days.reduce((total, day) => {
-    if (day.dayType !== "holiday") return total;
+    if (!(day.isHoliday ?? day.dayType === "holiday")) return total;
 
     return total + (Number(day.extraordinaryMinutes) || 0);
   }, 0);
