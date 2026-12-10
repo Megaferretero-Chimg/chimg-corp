@@ -1,3 +1,5 @@
+import JornadaAuthorization from "@/modules/planner/models/JornadaAuthorization";
+import { resolveJornadaVersion, canApplyJornada, applyJornadaApproval } from "@/modules/planner/lib/planning/jornadaAuthorizations";
 import { resolveAssignmentHolidayScope } from "@/modules/planner/lib/planning/assignmentHolidayScope";
 import { holidaysForBranch } from "@/modules/planner/lib/planning/holidayScope";
 import { NextResponse } from "next/server";
@@ -2911,6 +2913,10 @@ function compareDay(day, punches, employee = {}, scheduleRules = {}, permissionC
     scheduleRules?.lateDepartureToleranceMinutes ?? DEFAULT_LATE_DEPARTURE_TOLERANCE_MINUTES,
   ) || 0;
   const plannedMinutes = resolveScheduledMinutes(day);
+  if (day.jornadaAuthorization) {
+    plannedMinutes.plannedRegularMinutes = day.jornadaAuthorization.baseMinutes;
+    plannedMinutes.plannedSupplementaryMinutes = 0;
+  }
   const firstPunch = sortedPunches[0] || null;
   const lastPunch = sortedPunches[punchCount - 1] || null;
   const twoPunchSpanMinutes = punchCount === 2 && firstPunch && lastPunch
@@ -2959,7 +2965,9 @@ function compareDay(day, punches, employee = {}, scheduleRules = {}, permissionC
       ? plannedLunchDurationMinutes
       : (hasHolidayLunchPunches ? resolveHolidayLunchDiscountMinutes(day) : 0);
     lunchDiscountMinutes = scheduledLunchMinutes;
-    const lunchDiscount = Math.max(actualLunchMinutes || 0, scheduledLunchMinutes);
+    const useActualLunch = Boolean(day.jornadaAuthorization && punchCount === 4 && !hasIncompleteStructure && actualLunchMinutes !== null);
+    const lunchDiscount = useActualLunch ? actualLunchMinutes : Math.max(actualLunchMinutes || 0, scheduledLunchMinutes);
+    if (useActualLunch) lunchDiscountMinutes = actualLunchMinutes;
     const rawLunchOverageMinutes = scheduledLunchMinutes > 0
       ? Math.max(0, (actualLunchMinutes || 0) - lunchDiscountMinutes)
       : 0;
@@ -3174,6 +3182,7 @@ function compareDay(day, punches, employee = {}, scheduleRules = {}, permissionC
     authorizedExtraMinutes: Number(day.authorizedExtraMinutes) || 0,
     graceMinutes,
     lateDepartureToleranceMinutes,
+    jornadaAuthorization: day.jornadaAuthorization || null,
     scheduledWorkedMinutes: plannedMinutes.scheduledWorkedMinutes,
     plannedRegularMinutes: plannedMinutes.plannedRegularMinutes,
     plannedSupplementaryMinutes: plannedMinutes.plannedSupplementaryMinutes,
@@ -3395,6 +3404,8 @@ export async function GET(request) {
       };
     }).filter((employee) => employee.punchesAffectHours !== false);
     const employeeIds = employees.map((employee) => employee._id);
+    const jornadaRecords = employeeIds.length ? await JornadaAuthorization.find({ employee: { $in: employeeIds } }).lean() : [];
+    const jornadaByEmployee = new Map(jornadaRecords.map(record => [String(record.employee), record]));
     const coverageBranchCodes = [...new Set(employees.map((employee) => employee.branchCode).filter(Boolean))];
     const coverageBranchNames = [...new Set(employees.map((employee) => employee.branchName).filter(Boolean))];
     const coverageEmployeeQuery = buildEmployeeActiveInMonthQuery(start);
@@ -3581,6 +3592,7 @@ export async function GET(request) {
       const referenceDays = buildReferenceDaysInRange(contextStart, contextEnd, holidayDateKeys);
       const visibleReferenceDays = referenceDays.filter((day) => monthKeyFromDateKey(day.dateKey) === monthKey);
       const employeeKey = toId(employee);
+      const jornadaRecord = jornadaByEmployee.get(employeeKey);
       const employmentStartDateKey = resolveEmploymentStartDateKey(employee);
       const terminationDateKey = resolveTerminationDateKey(employee);
       const employeeVisibleReferenceDays = visibleReferenceDays
@@ -3613,6 +3625,8 @@ export async function GET(request) {
         baseDaysWithExternalFallback.map((day) => applyLunchPolicyByDay(day)),
       );
       const comparedDays = comparableDays.map((day) => {
+        const version = resolveJornadaVersion(jornadaRecord, day.dateKey);
+        const jornadaDay = canApplyJornada(day, version, employee) ? { ...day, jornadaAuthorization: version } : day;
         const employeeDateKey = `${employeeKey}|${day.dateKey}`;
         const permissionContext = punchPermissionsByEmployeeDate.get(employeeDateKey);
 
@@ -3620,7 +3634,7 @@ export async function GET(request) {
           applyDiscountedWorkIntervals(
             applyJustifiedWorkIntervals(
               compareDay(
-                day,
+                jornadaDay,
                 punchesByEmployeeDate.get(employeeDateKey) || [],
                 employee,
                 scheduleRules,
@@ -3676,7 +3690,8 @@ export async function GET(request) {
         );
         const comparedDay = suppressSecondaryAttendanceIssues(
           suppressPendingAttendanceLoadNoise(
-            dayWithManualAdditional,
+            applyJornadaApproval(dayWithManualAdditional, resolveJornadaVersion(jornadaRecord, day.dateKey),
+              Boolean(savedDayDecision?.additionalResolved || operationalDecision || savedDayDecision && !["justify_late", "justify_early_leave"].includes(savedDayDecision.decision))),
             attendanceReviewCutoffDateKey,
           ),
         );

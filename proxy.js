@@ -175,6 +175,9 @@ function canAccessApi(pathname, method, permissionSet) {
   }
 
   const planningRules = [
+    ["/api/planner/planning/authorizations/jornadas", method === "GET"
+      ? ["planner.settings.view"]
+      : ["planner.settings.manage"]],
     ["/api/planner/planning/schedule-assignments/export", ["planner.schedules.export"]],
     ["/api/planner/planning/schedule-unlock-requests/", ["planner.updates.manage"]],
     ["/api/planner/planning/schedule-unlock-requests", method === "GET"

@@ -36,6 +36,12 @@ export default function SettingsPage() {
             bullets: ["Fijo o variable", "Plantilla fija", "Picadas contabilizables"],
           },
           {
+            title: "Autorizaciones",
+            description: "Configura horas base y tramos adicionales individuales con fechas de vigencia.",
+            href: planningModulePath("/settings/authorizations"),
+            bullets: ["Vigencia por empleado", "Tramos configurables", "Historial de cambios"],
+          },
+          {
             title: "Reglas de horario",
             description: "Define el margen de tolerancia para atrasos al comparar horarios y picadas.",
             href: planningModulePath("/settings/schedule-rules"),

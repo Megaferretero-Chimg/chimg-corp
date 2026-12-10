@@ -318,7 +318,7 @@ export const ACCESS_PAGE_CATALOG = [
       ["Cargos de planificación", "/modules/planning/settings/roles", "planner.settings.view"],
       ["Usuarios de planificación", "/modules/planning/settings/users", "planner.settings.view"],
       ["Feriados de configuración", "/modules/planning/settings/holidays", "planner.settings.view"],
-      ["Autorizaciones (redirección)", "/modules/planning/settings/authorizations", "planner.settings.view"],
+      ["Autorizaciones de jornada", "/modules/planning/settings/authorizations", "planner.settings.view"],
       ["Reglas laborales (redirección)", "/modules/planning/settings/labor-rules", "planner.settings.view"],
       ["Reglas de picadas (redirección)", "/modules/planning/settings/punch-rules", "planner.settings.view"],
     ],

@@ -139,6 +139,12 @@ export const DASHBOARD_NAVIGATION = [
         permission: "planner.settings.view",
       },
       {
+        href: planningModulePath("/settings/authorizations"),
+        label: "Autorizaciones",
+        description: "Vigencias y tramos adicionales por empleado",
+        permission: "planner.settings.view",
+      },
+      {
         href: planningModulePath("/settings/schedule-rules"),
         label: "Reglas de horario",
         description: "Tolerancia de atrasos",

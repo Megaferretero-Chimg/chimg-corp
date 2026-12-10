@@ -1,9 +1,1 @@
-import { redirect } from "next/navigation";
-
-export const metadata = {
-  title: "Reglas de horario | Control de Asistencia",
-};
-
-export default function SettingsAuthorizationsRedirectPage() {
-  redirect("/modules/planning/settings/schedule-rules");
-}
+export { default, metadata } from "@/modules/planner/pages/dashboard/settings/authorizations/page";
